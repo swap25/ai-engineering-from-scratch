@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "data-management-exercises"
+version = "0.1.0"
+description = "Hugging Face Datasets exercises: GLUE MRPC, C4 streaming, Parquet vs CSV, train/val/test splits."
+requires-python = ">=3.10"
+dependencies = [
+    # load_dataset (glue, allenai/c4), streaming, train_test_split, to_csv
+    "datasets>=4.0.0",
+    # Hub downloads and optional HF_TOKEN auth
+    "huggingface-hub>=0.23.0",
+    # Dataset.to_parquet (exercises/data_management.py compare_parquet_vs_csv_size)
+    "pyarrow>=14.0.0",
+]
+
+[tool.setuptools]
+# Dependency-only project; scripts live under exercises/ and code/ (run with python path).
+packages = []
