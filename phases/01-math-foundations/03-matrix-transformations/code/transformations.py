@@ -70,12 +70,12 @@ def eigenvalues_2x2(matrix):
     c, d = matrix[1]
     trace = a + d
     det = a * d - b * c
-    discriminant = trace ** 2 - 4 * det
+    discriminant = trace**2 - 4 * det
     if discriminant < 0:
         real = trace / 2
         imag = (-discriminant) ** 0.5 / 2
         return (complex(real, imag), complex(real, -imag))
-    sqrt_disc = discriminant ** 0.5
+    sqrt_disc = discriminant**0.5
     return ((trace + sqrt_disc) / 2, (trace - sqrt_disc) / 2)
 
 
@@ -178,6 +178,42 @@ def demo_composition():
     print(f"det(S @ R) = {fmt(det_2x2(rotate_then_scale))}")
     print(f"det(S) * det(R) = {fmt(det_2x2(S) * det_2x2(R))}")
     print("Determinant of composition = product of determinants.")
+
+
+def demo_rotate_scale_shear_circle():
+    print("\n" + "=" * 60)
+    print("ROTATE 30° → SCALE (1.5, 0.8) → SHEAR kx=0.3 ON CIRCLE POINTS")
+    print("=" * 60)
+
+    theta_deg = 30
+    R = rotation_2d(math.radians(theta_deg))
+    S = scaling_2d(1.5, 0.8)
+    H = shearing_2d(0.3, 0)
+    # Column vectors: first R, then S, then H  =>  v' = H @ S @ R @ v
+    composed = mat_mul(H, mat_mul(S, R))
+
+    d_r, d_s, d_h = det_2x2(R), det_2x2(S), det_2x2(H)
+    d_composed = det_2x2(composed)
+    d_product = d_r * d_s * d_h
+
+    print(
+        f"\nIndividual determinants: det(R)={fmt(d_r)}, det(S)={fmt(d_s)}, det(H)={fmt(d_h)}"
+    )
+    print(f"Product det(H)*det(S)*det(R) = {fmt(d_product)}")
+    print(f"det(composed H @ S @ R)     = {fmt(d_composed)}")
+    ok = abs(d_composed - d_product) < 1e-9
+    print(f"Match: {ok} (|difference| = {abs(d_composed - d_product):.2e})")
+
+    n = 8
+    print(f"\nEight points on unit circle (k=0..{n - 1}, angle=2*pi*k/{n}):")
+    print(f"{'k':>2}  {'before':>22}  {'after':>22}")
+    for k in range(n):
+        ang = 2 * math.pi * k / n
+        before = [math.cos(ang), math.sin(ang)]
+        after = mat_vec_mul(composed, before)
+        print(
+            f"{k:2d}  ({before[0]:+.6f}, {before[1]:+.6f})  ({after[0]:+.6f}, {after[1]:+.6f})"
+        )
 
 
 def demo_3d_rotations():
@@ -306,15 +342,15 @@ def demo_numpy_comparison():
         return
 
     theta = math.pi / 4
-    R = np.array([[math.cos(theta), -math.sin(theta)],
-                  [math.sin(theta), math.cos(theta)]])
+    R = np.array(
+        [[math.cos(theta), -math.sin(theta)], [math.sin(theta), math.cos(theta)]]
+    )
 
     point = np.array([1.0, 0.0])
     print(f"\nRotate (1,0) by 45 deg: {R @ point}")
 
     A = np.array([[2, 1], [1, 2]], dtype=float)
     eigenvalues, eigenvectors = np.linalg.eig(A)
-    print(f"\nA = {A.tolist()}")
     print(f"Eigenvalues (numpy): {eigenvalues}")
     print(f"Eigenvectors (numpy, columns):\n{eigenvectors}")
 
@@ -342,11 +378,17 @@ def demo_numpy_comparison():
     print(f"Variance along each (eigenvalues): {vals}")
     print("PCA picks the eigenvectors with the largest eigenvalues.")
 
+    exercise2 = np.array([[4.0, 2.0], [1.0, 3.0]])
+    eigenvalues, eigenvectors = np.linalg.eig(exercise2)
+    print(f"\nEigenvalues (numpy): {eigenvalues}")
+    print(f"Eigenvectors (numpy, columns):\n{eigenvectors}")
+
 
 if __name__ == "__main__":
     demo_basic_transformations()
     demo_unit_square()
     demo_composition()
+    demo_rotate_scale_shear_circle()
     demo_3d_rotations()
     demo_eigenvalues_from_scratch()
     demo_eigendecomposition()
