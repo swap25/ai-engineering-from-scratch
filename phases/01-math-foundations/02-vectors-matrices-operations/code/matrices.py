@@ -1,5 +1,7 @@
 import random
 
+import numpy as np
+
 
 class Vector:
     def __init__(self, data):
@@ -22,7 +24,7 @@ class Vector:
         return sum(a * b for a, b in zip(self.data, other.data))
 
     def magnitude(self):
-        return sum(x ** 2 for x in self.data) ** 0.5
+        return sum(x**2 for x in self.data) ** 0.5
 
     def normalize(self):
         mag = self.magnitude()
@@ -55,39 +57,51 @@ class Matrix:
     def __add__(self, other):
         if isinstance(other, Matrix):
             if other.shape == self.shape:
-                return Matrix([
-                    [self.data[i][j] + other.data[i][j] for j in range(self.cols)]
-                    for i in range(self.rows)
-                ])
+                return Matrix(
+                    [
+                        [self.data[i][j] + other.data[i][j] for j in range(self.cols)]
+                        for i in range(self.rows)
+                    ]
+                )
             if other.rows == 1 and other.cols == self.cols:
-                return Matrix([
-                    [self.data[i][j] + other.data[0][j] for j in range(self.cols)]
-                    for i in range(self.rows)
-                ])
+                return Matrix(
+                    [
+                        [self.data[i][j] + other.data[0][j] for j in range(self.cols)]
+                        for i in range(self.rows)
+                    ]
+                )
             if other.cols == 1 and other.rows == self.rows:
-                return Matrix([
-                    [self.data[i][j] + other.data[i][0] for j in range(self.cols)]
-                    for i in range(self.rows)
-                ])
+                return Matrix(
+                    [
+                        [self.data[i][j] + other.data[i][0] for j in range(self.cols)]
+                        for i in range(self.rows)
+                    ]
+                )
         raise ValueError(f"Cannot add shapes {self.shape} and {other.shape}")
 
     def __sub__(self, other):
-        return Matrix([
-            [self.data[i][j] - other.data[i][j] for j in range(self.cols)]
-            for i in range(self.rows)
-        ])
+        return Matrix(
+            [
+                [self.data[i][j] - other.data[i][j] for j in range(self.cols)]
+                for i in range(self.rows)
+            ]
+        )
 
     def scalar_multiply(self, scalar):
-        return Matrix([
-            [self.data[i][j] * scalar for j in range(self.cols)]
-            for i in range(self.rows)
-        ])
+        return Matrix(
+            [
+                [self.data[i][j] * scalar for j in range(self.cols)]
+                for i in range(self.rows)
+            ]
+        )
 
     def element_wise_multiply(self, other):
-        return Matrix([
-            [self.data[i][j] * other.data[i][j] for j in range(self.cols)]
-            for i in range(self.rows)
-        ])
+        return Matrix(
+            [
+                [self.data[i][j] * other.data[i][j] for j in range(self.cols)]
+                for i in range(self.rows)
+            ]
+        )
 
     def matmul(self, other):
         if self.cols != other.rows:
@@ -95,22 +109,23 @@ class Matrix:
                 f"Cannot multiply shapes {self.shape} and {other.shape}: "
                 f"inner dimensions {self.cols} != {other.rows}"
             )
-        return Matrix([
+        return Matrix(
             [
-                sum(self.data[i][k] * other.data[k][j] for k in range(self.cols))
-                for j in range(other.cols)
+                [
+                    sum(self.data[i][k] * other.data[k][j] for k in range(self.cols))
+                    for j in range(other.cols)
+                ]
+                for i in range(self.rows)
             ]
-            for i in range(self.rows)
-        ])
+        )
 
     def __matmul__(self, other):
         return self.matmul(other)
 
     def transpose(self):
-        return Matrix([
-            [self.data[j][i] for j in range(self.rows)]
-            for i in range(self.cols)
-        ])
+        return Matrix(
+            [[self.data[j][i] for j in range(self.rows)] for i in range(self.cols)]
+        )
 
     @property
     def T(self):
@@ -125,10 +140,12 @@ class Matrix:
             return self.data[0][0] * self.data[1][1] - self.data[0][1] * self.data[1][0]
         det = 0
         for j in range(self.cols):
-            minor = Matrix([
-                [self.data[i][k] for k in range(self.cols) if k != j]
-                for i in range(1, self.rows)
-            ])
+            minor = Matrix(
+                [
+                    [self.data[i][k] for k in range(self.cols) if k != j]
+                    for i in range(1, self.rows)
+                ]
+            )
             det += ((-1) ** j) * self.data[0][j] * minor.determinant()
         return det
 
@@ -138,17 +155,36 @@ class Matrix:
         det = self.determinant()
         if abs(det) < 1e-10:
             raise ValueError("Matrix is singular, no inverse exists")
-        return Matrix([
-            [self.data[1][1] / det, -self.data[0][1] / det],
-            [-self.data[1][0] / det, self.data[0][0] / det]
-        ])
+        return Matrix(
+            [
+                [self.data[1][1] / det, -self.data[0][1] / det],
+                [-self.data[1][0] / det, self.data[0][0] / det],
+            ]
+        )
+
+    def inverse_3x3(self):
+        """Inverse via adjugate: A^-1 = adj(A) / det(A), with adj(A) = cof(A)^T."""
+        if self.shape != (3, 3):
+            raise ValueError("This method only works for 3x3 matrices")
+        det = self.determinant()
+        if abs(det) < 1e-10:
+            raise ValueError("Matrix is singular, no inverse exists")
+        cof = [[0.0] * 3 for _ in range(3)]
+        for i in range(3):
+            for j in range(3):
+                minor = [
+                    [self.data[r][c] for c in range(3) if c != j]
+                    for r in range(3)
+                    if r != i
+                ]
+                minor_det = minor[0][0] * minor[1][1] - minor[0][1] * minor[1][0]
+                cof[i][j] = ((-1) ** (i + j)) * minor_det
+        adjugate = Matrix(cof).transpose()
+        return adjugate.scalar_multiply(1.0 / det)
 
     @staticmethod
     def identity(n):
-        return Matrix([
-            [1 if i == j else 0 for j in range(n)]
-            for i in range(n)
-        ])
+        return Matrix([[1 if i == j else 0 for j in range(n)] for i in range(n)])
 
     @staticmethod
     def zeros(rows, cols):
@@ -156,10 +192,9 @@ class Matrix:
 
     @staticmethod
     def random(rows, cols, low=-1.0, high=1.0):
-        return Matrix([
-            [random.uniform(low, high) for _ in range(cols)]
-            for _ in range(rows)
-        ])
+        return Matrix(
+            [[random.uniform(low, high) for _ in range(cols)] for _ in range(rows)]
+        )
 
 
 def relu_matrix(m):
@@ -214,6 +249,22 @@ def demo_determinant_inverse():
 
     print("\nA @ A^-1 (should be identity) =")
     print(A @ A_inv)
+
+    print("\nnp.linalg.inv(A):")
+    print(np.linalg.inv(np.asarray(A.data, dtype=float)))
+
+    B = Matrix([[1, 2, 3], [0, 1, 4], [5, 6, 0]])
+    print("\nB (3x3) =")
+    print(B)
+    print(f"\ndet(B) = {B.determinant()}")
+    B_inv = B.inverse_3x3()
+    print("\nB^-1 (adjugate method) =")
+    print(B_inv)
+    print("\nB @ B^-1 (should be identity) =")
+    print(B @ B_inv)
+
+    print("\nnp.linalg.inv(B):")
+    print(np.linalg.inv(np.asarray(B.data, dtype=float)))
 
     I = Matrix.identity(3)
     print("\nIdentity 3x3 =")
@@ -300,11 +351,13 @@ def demo_weight_matrix_intuition():
     print("\nA weight matrix transforms input features into output features.")
     print("Each row extracts one pattern from the input.\n")
 
-    W = Matrix([
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [0.5, 0.5, 0.0],
-    ])
+    W = Matrix(
+        [
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.5, 0.5, 0.0],
+        ]
+    )
     x = Matrix([[0.8], [0.6], [0.1]])
 
     print("Weight matrix W (3 detectors, 3 inputs):")
