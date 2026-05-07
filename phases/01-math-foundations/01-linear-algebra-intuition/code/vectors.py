@@ -27,6 +27,7 @@ class Vector:
 
     def angle_between(self, other):
         import math
+
         cos_theta = self.cosine_similarity(other)
         cos_theta = max(-1.0, min(1.0, cos_theta))
         return math.degrees(math.acos(cos_theta))
@@ -85,26 +86,34 @@ class Matrix:
 
     def __matmul__(self, other):
         if isinstance(other, Vector):
-            return Vector([
-                sum(self.rows[i][j] * other.components[j] for j in range(self.shape[1]))
-                for i in range(self.shape[0])
-            ])
+            return Vector(
+                [
+                    sum(
+                        self.rows[i][j] * other.components[j]
+                        for j in range(self.shape[1])
+                    )
+                    for i in range(self.shape[0])
+                ]
+            )
         rows = []
         for i in range(self.shape[0]):
             row = []
             for j in range(other.shape[1]):
-                row.append(sum(
-                    self.rows[i][k] * other.rows[k][j]
-                    for k in range(self.shape[1])
-                ))
+                row.append(
+                    sum(
+                        self.rows[i][k] * other.rows[k][j] for k in range(self.shape[1])
+                    )
+                )
             rows.append(row)
         return Matrix(rows)
 
     def transpose(self):
-        return Matrix([
-            [self.rows[j][i] for j in range(self.shape[0])]
-            for i in range(self.shape[1])
-        ])
+        return Matrix(
+            [
+                [self.rows[j][i] for j in range(self.shape[0])]
+                for i in range(self.shape[1])
+            ]
+        )
 
     def rank(self):
         rows = [row[:] for row in self.rows]
@@ -152,6 +161,11 @@ if __name__ == "__main__":
     rotated = rotation_90 @ point
     print(f"Rotate {point} by 90° → {rotated}")
 
+    scale_23 = Matrix([[2, 0], [0, 3]])
+    point = Vector([1, 1])
+    scaled = scale_23 @ point
+    print(f"Scale {point} by 2x on x and 3x on Y → {scaled}")
+
     print("\n=== Angle Between Vectors ===")
     v1 = Vector([1, 0])
     v2 = Vector([0, 1])
@@ -163,6 +177,16 @@ if __name__ == "__main__":
     print("\n=== Projection ===")
     a = Vector([3, 4])
     b = Vector([1, 0])
+    proj = a.project_onto(b)
+    residual = a - proj
+    print(f"a = {a}")
+    print(f"b = {b}")
+    print(f"proj_b(a) = {proj}")
+    print(f"residual = {residual}")
+    print(f"residual dot b = {residual.dot(b):.6f}")
+
+    b = Vector([1, 1, 1])
+    a = Vector([1, 2, 3])
     proj = a.project_onto(b)
     residual = a - proj
     print(f"a = {a}")
@@ -202,6 +226,7 @@ if __name__ == "__main__":
 
     print("\n=== Neural Network Layer (Matrix x Vector) ===")
     import random
+
     random.seed(42)
     weights = Matrix([[random.gauss(0, 0.1) for _ in range(3)] for _ in range(2)])
     input_vec = Vector([1.0, 0.5, -0.3])
@@ -209,3 +234,23 @@ if __name__ == "__main__":
     print(f"Input (3D):  {input_vec}")
     print(f"Output (2D): {output}")
     print("^ This is literally what a neural network layer does.")
+
+    print("\n=== Most similar word-like vectors (dim 50, cosine) ===")
+    dim = 50
+    # Own RNG so each run gets different vectors (global RNG is fixed by seed(42) above)
+    word_rng = random.Random()
+    word_vecs = [
+        Vector([word_rng.gauss(0, 0.15) for _ in range(dim)]) for _ in range(5)
+    ]
+    best_i, best_j = 0, 1
+    best_sim = word_vecs[best_i].cosine_similarity(word_vecs[best_j])
+    for i in range(5):
+        for j in range(i + 1, 5):
+            sim = word_vecs[i].cosine_similarity(word_vecs[j])
+            if sim > best_sim:
+                best_sim = sim
+                best_i, best_j = i, j
+    print(
+        f"Most similar pair: word vectors #{best_i} and #{best_j}, "
+        f"cosine similarity = {best_sim:.6f}"
+    )
