@@ -6,6 +6,13 @@ def numerical_derivative(f, x, h=1e-7):
     return (f(x + h) - f(x - h)) / (2 * h)
 
 
+def numerical_second_derivative(f, x, h=1e-7):
+    def f_prime(t):
+        return numerical_derivative(f, t, h=h)
+
+    return numerical_derivative(f_prime, x, h=h)
+
+
 def numerical_gradient(f, point, h=1e-7):
     gradient = []
     for i in range(len(point)):
@@ -44,11 +51,11 @@ def demo_numerical_vs_analytical():
     print("=" * 55)
 
     test_cases = [
-        ("x^2",    lambda x: x**2,        lambda x: 2*x),
-        ("x^3",    lambda x: x**3,        lambda x: 3*x**2),
+        ("x^2", lambda x: x**2, lambda x: 2 * x),
+        ("x^3", lambda x: x**3, lambda x: 3 * x**2),
         ("sin(x)", lambda x: math.sin(x), lambda x: math.cos(x)),
-        ("e^x",    lambda x: math.exp(x), lambda x: math.exp(x)),
-        ("1/x",    lambda x: 1/x,         lambda x: -1/x**2),
+        ("e^x", lambda x: math.exp(x), lambda x: math.exp(x)),
+        ("1/x", lambda x: 1 / x, lambda x: -1 / x**2),
     ]
 
     x = 2.0
@@ -62,6 +69,14 @@ def demo_numerical_vs_analytical():
         print(f"{name:<12} {num:12.6f} {ana:12.6f} {err:12.2e}")
 
 
+def demo_numerical_second_derivative():
+    print("=" * 55)
+    print("NUMERICAL SECOND DERIVATIVE")
+    print("=" * 55)
+    d2_x_cubed_at_2 = numerical_second_derivative(lambda x: x**3, 2.0)
+    print(f"\nd²/dx² (x³) at x = 2: {d2_x_cubed_at_2:.10f} (exact: 12)")
+
+
 def demo_gradient():
     print("\n" + "=" * 55)
     print("GRADIENT (VECTOR OF PARTIAL DERIVATIVES)")
@@ -69,11 +84,11 @@ def demo_gradient():
 
     def f(point):
         x, y = point
-        return x**2 + 3*x*y + y**2
+        return x**2 + 3 * x * y + y**2
 
     point = [1.0, 2.0]
     grad = numerical_gradient(f, point)
-    analytical = [2*point[0] + 3*point[1], 3*point[0] + 2*point[1]]
+    analytical = [2 * point[0] + 3 * point[1], 3 * point[0] + 2 * point[1]]
 
     print(f"\nf(x,y) = x^2 + 3xy + y^2")
     print(f"At point ({point[0]}, {point[1]}):")
@@ -97,6 +112,110 @@ def demo_gradient_descent_1d():
     print(f"Minimum found at x={x:.6f} (true minimum: x=0)")
 
 
+def demo_gradient_descent_1d_momentum():
+    print("\n" + "=" * 55)
+    print("GRADIENT DESCENT: f(x) = x^4 - 3 x^2  (PLAIN vs MOMENTUM)")
+    print("=" * 55)
+
+    def objective(x):
+        return x**4 - 3 * x**2
+
+    def analytic_grad(x):
+        return 4 * x**3 - 6 * x
+
+    lr = 0.002
+    momentum = 0.8
+    x0 = 2.0
+    max_steps = 2000
+    tol_g = 1e-6
+    tol_f_above_min = 1e-4
+    true_min_val = -(9 / 4)
+
+    def converged(grad):
+        return abs(grad) < tol_g
+
+    def trace_plain():
+        x_run = float(x0)
+        hist = [(0, x_run, objective(x_run))]
+        for step in range(1, max_steps + 1):
+            grad = analytic_grad(x_run)
+            x_run -= lr * grad
+            grad_new = analytic_grad(x_run)
+            hist.append((step, x_run, objective(x_run)))
+            if converged(grad_new):
+                return hist, step
+        return hist, None
+
+    def trace_momentum():
+        x_run = float(x0)
+        velocity = 0.0
+        hist = [(0, x_run, objective(x_run))]
+        for step in range(1, max_steps + 1):
+            grad = analytic_grad(x_run)
+            velocity = momentum * velocity + grad
+            x_run -= lr * velocity
+            grad_new = analytic_grad(x_run)
+            hist.append((step, x_run, objective(x_run)))
+            if converged(grad_new):
+                return hist, step
+        return hist, None
+
+    plain_hist, plain_steps = trace_plain()
+    mom_hist, mom_steps = trace_momentum()
+
+    print(f"\nf has local minima at x = +/- sqrt(3/2); starting at x0 = {x0}.")
+    print(f"The same learning rate η = {lr} is used for both runs.")
+    print(
+        f"Momentum: velocity v ← {momentum}*v + f'(x); then update x ← x - η*v (v starts at 0)."
+    )
+
+    print(
+        "\nSide-by-side steps (once momentum satisfies the tolerance its column repeats):"
+    )
+    print(
+        f"{'step':>6}  {'plain x':>14} {'plain f':>12}    {'mom x':>14} {'mom f':>12}"
+    )
+
+    last_plain_step = plain_hist[-1][0]
+    snaps = {0, 1, 2, 5, 10, 20, last_plain_step - 60, last_plain_step}
+    if plain_steps is not None:
+        snaps |= {
+            plain_steps // 4,
+            plain_steps // 2,
+            3 * plain_steps // 4,
+            plain_steps,
+        }
+        if mom_steps is not None:
+            snaps |= {max(plain_steps // 4, mom_steps)}
+    if mom_steps is not None:
+        snaps |= {mom_steps // 4, mom_steps // 2, mom_steps - 8, mom_steps}
+    snaps = sorted(
+        s for s in snaps if isinstance(s, int) and s >= 0 and s <= last_plain_step
+    )
+
+    for step in snaps:
+        _, px, pf = plain_hist[step]
+
+        ix = step if step < len(mom_hist) else len(mom_hist) - 1
+        mx, mf = mom_hist[ix][1], mom_hist[ix][2]
+
+        print(f"{step:6d}  {px:14.8f} {pf:12.6f}    {mx:14.8f} {mf:12.6f}")
+
+    print(
+        "\nSteps until |f'| < {:g} and f < {:.3f}".format(
+            tol_g, true_min_val + tol_f_above_min
+        )
+    )
+    plain_msg = (
+        plain_steps if plain_steps is not None else f">{max_steps} (not converged)"
+    )
+    mom_msg = mom_steps if mom_steps is not None else f">{max_steps} (not converged)"
+    print(f"  Plain gradient descent: {plain_msg}")
+    print(f"  With momentum:          {mom_msg}")
+    xp, xf = plain_hist[-1][1], plain_hist[-1][2]
+    print(f"\nFinal plain iterate x = {xp:.8f}, f(x) = {xf:.10f}")
+
+
 def demo_gradient_descent_2d():
     print("\n" + "=" * 55)
     print("GRADIENT DESCENT: f(x,y) = x^2 + y^2")
@@ -118,10 +237,34 @@ def demo_gradient_descent_2d():
     print(f"Minimum found at ({point[0]:.4f}, {point[1]:.4f}) (true: (0, 0))")
 
 
+def demo_gradient_descent_shifted_quad():
+    print("\n" + "=" * 55)
+    print("GRADIENT DESCENT: f(x,y) = (x - 3)^2 + (y + 1)^2")
+    print("=" * 55)
+
+    def f(point):
+        x, y = point
+        return (x - 3.0) ** 2 + (y + 1.0) ** 2
+
+    point = [0.0, 0.0]
+    lr = 0.1
+    steps = 40
+    print(f"\nStart: ({point[0]}, {point[1]}), lr={lr}")
+    for step in range(steps):
+        grad = numerical_gradient(f, point)
+        point = [p - lr * g for p, g in zip(point, grad)]
+        loss = f(point)
+        if step % 5 == 0 or step == steps - 1:
+            print(f"  step {step:2d}  ({point[0]:7.4f}, {point[1]:7.4f})  f={loss:.6f}")
+    print(f"Minimum found at ({point[0]:.4f}, {point[1]:.4f}) (true: (3, -1))")
+
+
 def hessian_2d(f, x, y, h=1e-5):
-    fxx = (f(x + h, y) - 2 * f(x, y) + f(x - h, y)) / (h ** 2)
-    fyy = (f(x, y + h) - 2 * f(x, y) + f(x, y - h)) / (h ** 2)
-    fxy = (f(x + h, y + h) - f(x + h, y - h) - f(x - h, y + h) + f(x - h, y - h)) / (4 * h ** 2)
+    fxx = (f(x + h, y) - 2 * f(x, y) + f(x - h, y)) / (h**2)
+    fyy = (f(x, y + h) - 2 * f(x, y) + f(x, y - h)) / (h**2)
+    fxy = (f(x + h, y + h) - f(x + h, y - h) - f(x - h, y + h) + f(x - h, y - h)) / (
+        4 * h**2
+    )
     return [[fxx, fxy], [fxy, fyy]]
 
 
@@ -130,7 +273,7 @@ def taylor_approx(f, f_prime, f_double_prime, x0, h, order=2):
     if order >= 1:
         result += f_prime(x0) * h
     if order >= 2:
-        result += 0.5 * f_double_prime(x0) * h ** 2
+        result += 0.5 * f_double_prime(x0) * h**2
     return result
 
 
@@ -139,10 +282,10 @@ def hessian_eigenvalues(H):
     c, d = H[1][0], H[1][1]
     trace = a + d
     det = a * d - b * c
-    discriminant = trace ** 2 - 4 * det
+    discriminant = trace**2 - 4 * det
     if discriminant < 0:
         return None, None
-    sqrt_disc = discriminant ** 0.5
+    sqrt_disc = discriminant**0.5
     return (trace + sqrt_disc) / 2, (trace - sqrt_disc) / 2
 
 
@@ -152,10 +295,10 @@ def demo_hessian():
     print("=" * 55)
 
     def saddle(x, y):
-        return x ** 2 - y ** 2
+        return x**2 - y**2
 
     def bowl(x, y):
-        return x ** 2 + y ** 2
+        return x**2 + y**2
 
     print("\nf(x,y) = x^2 - y^2 (saddle function)")
     H = hessian_2d(saddle, 0.0, 0.0)
@@ -176,7 +319,7 @@ def demo_hessian():
     print("  Both positive --> LOCAL MINIMUM")
 
     def rosenbrock(x, y):
-        return (1 - x) ** 2 + 100 * (y - x ** 2) ** 2
+        return (1 - x) ** 2 + 100 * (y - x**2) ** 2
 
     print("\nRosenbrock f(x,y) = (1-x)^2 + 100*(y-x^2)^2")
     H = hessian_2d(rosenbrock, 1.0, 1.0)
@@ -195,7 +338,9 @@ def demo_taylor():
 
     x0 = 1.0
     print(f"\nApproximating f(x) = e^x near x0 = {x0}")
-    print(f"{'h':>8}  {'True f(x0+h)':>14}  {'Order 0':>10}  {'Order 1':>10}  {'Order 2':>10}")
+    print(
+        f"{'h':>8}  {'True f(x0+h)':>14}  {'Order 0':>10}  {'Order 1':>10}  {'Order 2':>10}"
+    )
     print("-" * 60)
 
     for h in [0.1, 0.5, 1.0, 2.0]:
@@ -206,7 +351,9 @@ def demo_taylor():
         print(f"{h:8.1f}  {true_val:14.6f}  {t0:10.6f}  {t1:10.6f}  {t2:10.6f}")
 
     print(f"\nApproximating f(x) = sin(x) near x0 = 0")
-    print(f"{'h':>8}  {'True sin(h)':>14}  {'Order 0':>10}  {'Order 1':>10}  {'Order 2':>10}")
+    print(
+        f"{'h':>8}  {'True sin(h)':>14}  {'Order 0':>10}  {'Order 1':>10}  {'Order 2':>10}"
+    )
     print("-" * 60)
 
     for h in [0.1, 0.5, 1.0, 2.0]:
@@ -240,7 +387,7 @@ def demo_linear_regression():
         for x, y in zip(xs, ys):
             pred = w * x + b
             error = pred - y
-            total_loss += error ** 2
+            total_loss += error**2
             dw += 2 * error * x
             db += 2 * error
         dw /= len(xs)
@@ -263,3 +410,6 @@ if __name__ == "__main__":
     demo_hessian()
     demo_taylor()
     demo_linear_regression()
+    demo_numerical_second_derivative()
+    demo_gradient_descent_shifted_quad()
+    demo_gradient_descent_1d_momentum()
