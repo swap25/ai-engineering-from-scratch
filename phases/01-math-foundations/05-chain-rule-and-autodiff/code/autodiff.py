@@ -2,7 +2,7 @@ import random
 
 
 class Value:
-    def __init__(self, data, children=(), op=''):
+    def __init__(self, data, children=(), op=""):
         self.data = float(data)
         self.grad = 0.0
         self._backward = lambda: None
@@ -14,10 +14,12 @@ class Value:
 
     def __add__(self, other):
         other = other if isinstance(other, Value) else Value(other)
-        out = Value(self.data + other.data, (self, other), '+')
+        out = Value(self.data + other.data, (self, other), "+")
+
         def _backward():
             self.grad += out.grad
             other.grad += out.grad
+
         out._backward = _backward
         return out
 
@@ -26,10 +28,12 @@ class Value:
 
     def __mul__(self, other):
         other = other if isinstance(other, Value) else Value(other)
-        out = Value(self.data * other.data, (self, other), '*')
+        out = Value(self.data * other.data, (self, other), "*")
+
         def _backward():
             self.grad += other.data * out.grad
             other.grad += self.data * out.grad
+
         out._backward = _backward
         return out
 
@@ -46,57 +50,76 @@ class Value:
         return other + (-self)
 
     def __pow__(self, n):
-        out = Value(self.data ** n, (self,), f'**{n}')
+        out = Value(self.data**n, (self,), f"**{n}")
+
         def _backward():
             self.grad += n * (self.data ** (n - 1)) * out.grad
+
         out._backward = _backward
         return out
 
     def __truediv__(self, other):
-        return self * (other ** -1) if isinstance(other, Value) else self * (Value(other) ** -1)
+        return (
+            self * (other**-1)
+            if isinstance(other, Value)
+            else self * (Value(other) ** -1)
+        )
 
     def relu(self):
-        out = Value(max(0, self.data), (self,), 'relu')
+        out = Value(max(0, self.data), (self,), "relu")
+
         def _backward():
             self.grad += (1.0 if out.data > 0 else 0.0) * out.grad
+
         out._backward = _backward
         return out
 
     def tanh(self):
         import math
+
         t = math.tanh(self.data)
-        out = Value(t, (self,), 'tanh')
+        out = Value(t, (self,), "tanh")
+
         def _backward():
-            self.grad += (1 - t ** 2) * out.grad
+            self.grad += (1 - t**2) * out.grad
+
         out._backward = _backward
         return out
 
     def exp(self):
         import math
+
         e = math.exp(self.data)
-        out = Value(e, (self,), 'exp')
+        out = Value(e, (self,), "exp")
+
         def _backward():
             self.grad += e * out.grad
+
         out._backward = _backward
         return out
 
     def log(self):
         import math
-        out = Value(math.log(self.data), (self,), 'log')
+
+        out = Value(math.log(self.data), (self,), "log")
+
         def _backward():
             self.grad += (1.0 / self.data) * out.grad
+
         out._backward = _backward
         return out
 
     def backward(self):
         topo = []
         visited = set()
+
         def build_topo(v):
             if v not in visited:
                 visited.add(v)
                 for child in v._prev:
                     build_topo(child)
                 topo.append(v)
+
         build_topo(self)
 
         self.grad = 1.0
@@ -125,13 +148,36 @@ def demo_basic():
 def demo_power():
     print("=== Power: y = x^3, dy/dx at x=2 ===")
     x = Value(2.0)
-    y = x ** 3
+    y = x**3
     y.backward()
 
     print(f"  x = 2.0")
     print(f"  y = {y.data}  (expected 8.0)")
     print(f"  dy/dx = {x.grad}  (expected 12.0 = 3*x^2)")
     assert abs(x.grad - 12.0) < 1e-6
+    print("  PASSED\n")
+
+
+def demo_tanh():
+    print("=== Tanh: y = tanh(x), dy/dx at x=0 and x=2 ===")
+    x = Value(0.0)
+    y = x.tanh()
+    y.backward()
+
+    print(f"  x = 0.0")
+    print(f"  y = {y.data}  (expected 0.0)")
+    print(f"  dy/dx = {x.grad}  (expected 1.0)")
+    assert abs(x.grad - 1.0) < 1e-6
+
+    x = Value(2.0)
+    y = x.tanh()
+    y.backward()
+
+    print(f"  x = 2.0")
+    print(f"  y = {y.data}  (expected 0.9640)")
+    print(f"  dy/dx = {x.grad}  (expected 0.0707)")
+    assert abs(x.grad - 0.0707) < 1e-4
+
     print("  PASSED\n")
 
 
@@ -245,8 +291,12 @@ def demo_mlp_training():
     random.seed(42)
     model = MLP([2, 4, 1])
 
-    xs = [[Value(0), Value(0)], [Value(0), Value(1)],
-          [Value(1), Value(0)], [Value(1), Value(1)]]
+    xs = [
+        [Value(0), Value(0)],
+        [Value(0), Value(1)],
+        [Value(1), Value(0)],
+        [Value(1), Value(1)],
+    ]
     ys = [-1.0, 1.0, 1.0, -1.0]
 
     for step in range(100):
@@ -268,7 +318,9 @@ def demo_mlp_training():
     for x, y in zip(xs, ys):
         pred = model(x)
         sign = "+" if pred.data > 0 else "-"
-        print(f"    input=[{x[0].data:.0f},{x[1].data:.0f}]  target={y:+.0f}  pred={pred.data:+.3f} ({sign})")
+        print(
+            f"    input=[{x[0].data:.0f},{x[1].data:.0f}]  target={y:+.0f}  pred={pred.data:+.3f} ({sign})"
+        )
     print("  DONE\n")
 
 
@@ -276,11 +328,11 @@ def demo_gradient_check():
     print("=== Gradient Checking ===")
 
     expressions = [
-        ("x^3 + 2x + 1",       lambda x: x ** 3 + x * 2 + 1),
-        ("tanh(x^2)",           lambda x: (x ** 2).tanh()),
-        ("(x+1) / (x^2+1)",    lambda x: (x + 1) * ((x ** 2 + 1) ** -1)),
-        ("exp(x) * x",         lambda x: x.exp() * x),
-        ("log(x^2 + 1)",       lambda x: (x ** 2 + 1).log()),
+        ("x^3 + 2x + 1", lambda x: x**3 + x * 2 + 1),
+        ("tanh(x^2)", lambda x: (x**2).tanh()),
+        ("(x+1) / (x^2+1)", lambda x: (x + 1) * ((x**2 + 1) ** -1)),
+        ("exp(x) * x", lambda x: x.exp() * x),
+        ("log(x^2 + 1)", lambda x: (x**2 + 1).log()),
     ]
 
     print(f"  {'Expression':<22} {'Autodiff':>12} {'Numerical':>12} {'Diff':>12}")
@@ -306,6 +358,7 @@ def demo_exp_log():
     y = x.exp()
     y.backward()
     import math
+
     print(f"  exp(2.0) = {y.data:.4f}  (expected {math.exp(2.0):.4f})")
     print(f"  d/dx exp(x) at x=2 = {x.grad:.4f}  (expected {math.exp(2.0):.4f})")
     assert abs(x.grad - math.exp(2.0)) < 1e-4
@@ -348,6 +401,7 @@ def demo_verify_pytorch():
 if __name__ == "__main__":
     demo_basic()
     demo_power()
+    demo_tanh()
     demo_complex()
     demo_neuron()
     demo_exp_log()
