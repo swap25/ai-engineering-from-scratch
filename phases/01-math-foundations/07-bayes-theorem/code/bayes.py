@@ -1,4 +1,5 @@
 import math
+import statistics
 from collections import defaultdict
 
 
@@ -23,11 +24,18 @@ class NaiveBayes:
         self.word_counts = defaultdict(lambda: defaultdict(int))
         self.class_word_totals = defaultdict(int)
         self.vocab = set()
+        self.length_threshold = None
+        self.length_short_counts = defaultdict(int)
 
     def train(self, documents, labels):
+        lengths = [len(doc.lower().split()) for doc in documents]
+        self.length_threshold = statistics.median(lengths)
+
         for doc, label in zip(documents, labels):
             self.class_counts[label] += 1
             words = doc.lower().split()
+            if len(words) <= self.length_threshold:
+                self.length_short_counts[label] += 1
             for word in words:
                 self.word_counts[label][word] += 1
                 self.class_word_totals[label] += 1
@@ -45,6 +53,28 @@ class NaiveBayes:
             (count + self.smoothing) / (total + self.smoothing * vocab_size)
         )
 
+    def _is_short(self, document):
+        return len(document.lower().split()) <= self.length_threshold
+
+    def _log_length_likelihood(self, document, cls):
+        """Bernoulli feature: short vs long by training median word count."""
+        short = self._is_short(document)
+        n_cls = self.class_counts[cls]
+        n_short = self.length_short_counts[cls]
+        n_long = n_cls - n_short
+        s = self.smoothing
+        if short:
+            return math.log((n_short + s) / (n_cls + 2 * s))
+        return math.log((n_long + s) / (n_cls + 2 * s))
+
+    def p_short_given_class(self, cls):
+        """Empirical P(short|cls) with the same smoothing as length likelihoods."""
+        n_cls = self.class_counts[cls]
+        if n_cls == 0:
+            return 0.0
+        s = self.smoothing
+        return (self.length_short_counts[cls] + s) / (n_cls + 2 * s)
+
     def predict(self, document):
         words = document.lower().split()
         best_class = None
@@ -52,6 +82,7 @@ class NaiveBayes:
 
         for cls in self.class_counts:
             score = self._log_prior(cls)
+            score += self._log_length_likelihood(document, cls)
             for word in words:
                 score += self._log_likelihood(word, cls)
             if score > best_score:
@@ -66,6 +97,7 @@ class NaiveBayes:
 
         for cls in self.class_counts:
             score = self._log_prior(cls)
+            score += self._log_length_likelihood(document, cls)
             for word in words:
                 score += self._log_likelihood(word, cls)
             scores[cls] = score
@@ -101,10 +133,15 @@ def demo_bayes_theorem():
     print(f"  Test sensitivity (likelihood): {likelihood}")
     print(f"  False positive rate:           {fpr}")
     print(f"  P(sick | positive):            {posterior:.4f} ({posterior*100:.2f}%)")
-    print(f"\n  Despite 99% test accuracy, only {posterior*100:.2f}% of positives are truly sick.")
+    print(
+        f"\n  Despite 99% test accuracy, only {posterior*100:.2f}% of positives are truly sick."
+    )
 
     print(f"\n  Sequential testing (2 positive tests):")
     sequential_bayes(prior, likelihood, fpr, 2)
+
+    print(f"\n  Sequential testing (3 positive tests):")
+    sequential_bayes(prior, likelihood, fpr, 3)
 
 
 def demo_spam_filter():
@@ -122,7 +159,9 @@ def demo_spam_filter():
     print(f"\n  P(spam):                 {p_spam}")
     print(f"  P('lottery' | spam):     {p_lottery_given_spam}")
     print(f"  P('lottery' | not spam): {p_lottery_given_ham}")
-    print(f"  P(spam | 'lottery'):     {p_spam_given_lottery:.4f} ({p_spam_given_lottery*100:.1f}%)")
+    print(
+        f"  P(spam | 'lottery'):     {p_spam_given_lottery:.4f} ({p_spam_given_lottery*100:.1f}%)"
+    )
 
 
 def demo_naive_bayes():
@@ -146,15 +185,33 @@ def demo_naive_bayes():
     ]
 
     train_labels = [
-        "spam", "spam", "spam", "spam", "spam",
-        "ham", "ham", "ham", "ham", "ham", "ham", "ham",
+        "spam",
+        "spam",
+        "spam",
+        "spam",
+        "spam",
+        "ham",
+        "ham",
+        "ham",
+        "ham",
+        "ham",
+        "ham",
+        "ham",
     ]
 
     classifier = NaiveBayes(smoothing=1.0)
     classifier.train(train_docs, train_labels)
 
-    print(f"\n  Training: {len(train_docs)} documents ({sum(1 for l in train_labels if l == 'spam')} spam, {sum(1 for l in train_labels if l == 'ham')} ham)")
+    print(
+        f"\n  Training: {len(train_docs)} documents ({sum(1 for l in train_labels if l == 'spam')} spam, {sum(1 for l in train_labels if l == 'ham')} ham)"
+    )
     print(f"  Vocabulary size: {len(classifier.vocab)}")
+    print(
+        f"  Length threshold (median words): {classifier.length_threshold} "
+        "(≤ = short, > = long)"
+    )
+    print(f"  P(short|spam) ≈ {classifier.p_short_given_class('spam'):.3f}")
+    print(f"  P(short|ham)  ≈ {classifier.p_short_given_class('ham'):.3f}")
 
     test_messages = [
         "free money waiting for you",
@@ -236,8 +293,10 @@ def sequential_update_demo():
         print(f"\n  {description}")
         print(f"  Posterior: Beta({alpha}, {beta_param})")
         print(f"  Posterior mean: {mean:.4f}")
-        variance = (alpha * beta_param) / ((alpha + beta_param) ** 2 * (alpha + beta_param + 1))
-        std = variance ** 0.5
+        variance = (alpha * beta_param) / (
+            (alpha + beta_param) ** 2 * (alpha + beta_param + 1)
+        )
+        std = variance**0.5
         print(f"  Posterior std:  {std:.4f}")
 
     print(f"\n  Final belief after all data: Beta({alpha}, {beta_param})")
@@ -250,7 +309,9 @@ def sequential_update_demo():
     beta_batch += total_f
     print(f"\n  Batch update (all data at once): Beta({alpha_batch}, {beta_batch})")
     print(f"  Mean = {alpha_batch / (alpha_batch + beta_batch):.4f}")
-    print(f"  Sequential and batch give the same result: {alpha == alpha_batch and beta_param == beta_batch}")
+    print(
+        f"  Sequential and batch give the same result: {alpha == alpha_batch and beta_param == beta_batch}"
+    )
 
 
 def ab_test_demo():
@@ -259,6 +320,7 @@ def ab_test_demo():
     print("=" * 60)
 
     import random as rng
+
     rng.seed(42)
 
     a_clicks, a_views = 50, 1000
@@ -269,8 +331,12 @@ def ab_test_demo():
 
     print(f"\n  Variant A: {a_clicks}/{a_views} clicks")
     print(f"  Variant B: {b_clicks}/{b_views} clicks")
-    print(f"\n  Posterior A: Beta({a_alpha}, {a_beta}), mean = {a_alpha / (a_alpha + a_beta):.4f}")
-    print(f"  Posterior B: Beta({b_alpha}, {b_beta}), mean = {b_alpha / (b_alpha + b_beta):.4f}")
+    print(
+        f"\n  Posterior A: Beta({a_alpha}, {a_beta}), mean = {a_alpha / (a_alpha + a_beta):.4f}"
+    )
+    print(
+        f"  Posterior B: Beta({b_alpha}, {b_beta}), mean = {b_alpha / (b_alpha + b_beta):.4f}"
+    )
 
     n_samples = 100000
     b_wins = 0
@@ -319,7 +385,9 @@ def _gamma_sample(shape, rng_module):
     if shape <= 0:
         raise ValueError("Gamma shape parameter must be positive")
     if shape < 1:
-        return _gamma_sample(shape + 1, rng_module) * rng_module.random() ** (1.0 / shape)
+        return _gamma_sample(shape + 1, rng_module) * rng_module.random() ** (
+            1.0 / shape
+        )
 
     d = shape - 1.0 / 3.0
     c = 1.0 / (9.0 * d) ** 0.5
@@ -330,9 +398,9 @@ def _gamma_sample(shape, rng_module):
         if v <= 0:
             continue
         u = rng_module.random()
-        if u < 1 - 0.0331 * x ** 4:
+        if u < 1 - 0.0331 * x**4:
             return d * v
-        if math.log(u) < 0.5 * x ** 2 + d * (1 - v + math.log(v)):
+        if math.log(u) < 0.5 * x**2 + d * (1 - v + math.log(v)):
             return d * v
 
 
