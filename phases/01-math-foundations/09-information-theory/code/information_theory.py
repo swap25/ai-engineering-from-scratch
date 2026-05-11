@@ -199,6 +199,7 @@ def information_content_and_entropy_demo():
     for name, probs in distributions.items():
         print(f"  {name:25s}  H = {entropy(probs):.4f} bits")
 
+
 def cross_entropy_and_kl_demo():
     print()
     print("=" * 60)
@@ -269,7 +270,9 @@ def cross_entropy_loss_classification_demo():
     print("  Trying different true classes with same logits:")
     for c in range(3):
         l = cross_entropy_loss(c, logits)
-        print(f"    Class {c}: loss={l:.4f}  prob={probs[c]:.4f}")
+        print(
+            f"    Class {c}: loss={l:.4f}  prob={probs[c]:.4f} perplexity={perplexity(l):.2f}"
+        )
 
 
 def cross_entropy_as_negative_log_likelihood_demo():
