@@ -4,17 +4,14 @@ import random
 
 def information_content(p, base=2):
     if p <= 0:
-        return float('inf')
+        return float("inf")
     if p >= 1:
         return 0.0
     return -math.log(p) / math.log(base)
 
 
 def entropy(probs, base=2):
-    return sum(
-        p * information_content(p, base)
-        for p in probs if p > 0
-    )
+    return sum(p * information_content(p, base) for p in probs if p > 0)
 
 
 def cross_entropy(p, q, base=2):
@@ -22,7 +19,7 @@ def cross_entropy(p, q, base=2):
     for pi, qi in zip(p, q):
         if pi > 0:
             if qi <= 0:
-                return float('inf')
+                return float("inf")
             total += pi * (-math.log(qi) / math.log(base))
     return total
 
@@ -61,15 +58,14 @@ def cross_entropy_loss(true_class, logits):
 
 def negative_log_likelihood(labels, all_logits):
     return sum(
-        cross_entropy_loss(label, logits)
-        for label, logits in zip(labels, all_logits)
+        cross_entropy_loss(label, logits) for label, logits in zip(labels, all_logits)
     ) / len(labels)
 
 
 def perplexity(avg_cross_entropy, base="e"):
     if base == "e":
         return math.exp(avg_cross_entropy)
-    return 2 ** avg_cross_entropy
+    return 2**avg_cross_entropy
 
 
 def conditional_entropy(joint_probs, base=2):
@@ -124,8 +120,10 @@ def label_smoothing_demo():
         ce = cross_entropy(soft_target, probs, base=math.e)
         target_entropy = entropy(soft_target, base=math.e)
         label = "hard" if eps == 0.0 else f"eps={eps}"
-        print(f"  {label:>8s}  target={[f'{t:.3f}' for t in soft_target]}  "
-              f"H(target)={target_entropy:.4f}  CE={ce:.4f}")
+        print(
+            f"  {label:>8s}  target={[f'{t:.3f}' for t in soft_target]}  "
+            f"H(target)={target_entropy:.4f}  CE={ce:.4f}"
+        )
 
     print()
     print("  Higher epsilon -> higher target entropy -> acts as regularization")
@@ -143,7 +141,9 @@ def feature_selection_mi_demo():
     target = [random.choice([0, 1]) for _ in range(n)]
 
     features = {}
-    features["strong_signal"] = [t ^ (1 if random.random() < 0.1 else 0) for t in target]
+    features["strong_signal"] = [
+        t ^ (1 if random.random() < 0.1 else 0) for t in target
+    ]
     features["weak_signal"] = [t ^ (1 if random.random() < 0.35 else 0) for t in target]
     features["noise"] = [random.choice([0, 1]) for _ in range(n)]
     features["constant"] = [0] * n
@@ -171,8 +171,7 @@ def feature_selection_mi_demo():
     print("  Strong signal has highest MI. Noise and constant have ~0.")
 
 
-if __name__ == "__main__":
-
+def information_content_and_entropy_demo():
     print("=" * 60)
     print("INFORMATION CONTENT (SURPRISE)")
     print("=" * 60)
@@ -200,6 +199,7 @@ if __name__ == "__main__":
     for name, probs in distributions.items():
         print(f"  {name:25s}  H = {entropy(probs):.4f} bits")
 
+def cross_entropy_and_kl_demo():
     print()
     print("=" * 60)
     print("CROSS-ENTROPY AND KL DIVERGENCE")
@@ -226,9 +226,15 @@ if __name__ == "__main__":
     print(f"  KL(true || bad):      {kl_bad:.4f} bits")
     print()
     print(f"  Verify: H(P,Q) = H(P) + KL(P||Q)")
-    print(f"  Good: {h_true:.4f} + {kl_good:.4f} = {h_true + kl_good:.4f}  (CE = {ce_good:.4f})")
-    print(f"  Bad:  {h_true:.4f} + {kl_bad:.4f} = {h_true + kl_bad:.4f}  (CE = {ce_bad:.4f})")
+    print(
+        f"  Good: {h_true:.4f} + {kl_good:.4f} = {h_true + kl_good:.4f}  (CE = {ce_good:.4f})"
+    )
+    print(
+        f"  Bad:  {h_true:.4f} + {kl_bad:.4f} = {h_true + kl_bad:.4f}  (CE = {ce_bad:.4f})"
+    )
 
+
+def kl_divergence_asymmetry_demo():
     print()
     print("=" * 60)
     print("KL DIVERGENCE IS NOT SYMMETRIC")
@@ -239,8 +245,10 @@ if __name__ == "__main__":
     print(f"  P = {p},  Q = {q}")
     print(f"  KL(P || Q) = {kl_divergence(p, q):.4f} bits")
     print(f"  KL(Q || P) = {kl_divergence(q, p):.4f} bits")
-    print(f"  They differ because KL is not a true distance metric.")
+    print("  They differ because KL is not a true distance metric.")
 
+
+def cross_entropy_loss_classification_demo():
     print()
     print("=" * 60)
     print("CROSS-ENTROPY LOSS FOR CLASSIFICATION")
@@ -263,6 +271,8 @@ if __name__ == "__main__":
         l = cross_entropy_loss(c, logits)
         print(f"    Class {c}: loss={l:.4f}  prob={probs[c]:.4f}")
 
+
+def cross_entropy_as_negative_log_likelihood_demo():
     print()
     print("=" * 60)
     print("CROSS-ENTROPY = NEGATIVE LOG-LIKELIHOOD")
@@ -272,20 +282,24 @@ if __name__ == "__main__":
     n_samples = 1000
     n_classes = 3
     labels = [random.randint(0, n_classes - 1) for _ in range(n_samples)]
-    all_logits = [[random.gauss(0, 1) for _ in range(n_classes)] for _ in range(n_samples)]
+    all_logits = [
+        [random.gauss(0, 1) for _ in range(n_classes)] for _ in range(n_samples)
+    ]
 
     ce_avg = negative_log_likelihood(labels, all_logits)
-    nll_avg = -sum(
-        math.log(softmax(lg)[lb])
-        for lb, lg in zip(labels, all_logits)
-    ) / n_samples
+    nll_avg = (
+        -sum(math.log(softmax(lg)[lb]) for lb, lg in zip(labels, all_logits))
+        / n_samples
+    )
 
     print(f"  Samples:               {n_samples}")
     print(f"  Cross-entropy loss:    {ce_avg:.6f} nats")
     print(f"  Neg log-likelihood:    {nll_avg:.6f} nats")
     print(f"  Difference:            {abs(ce_avg - nll_avg):.2e}")
-    print(f"  They are identical. Minimizing CE = maximizing likelihood.")
+    print("  They are identical. Minimizing CE = maximizing likelihood.")
 
+
+def mutual_information_joint_examples_demo():
     print()
     print("=" * 60)
     print("MUTUAL INFORMATION")
@@ -299,18 +313,22 @@ if __name__ == "__main__":
     print(f"  Dependent:     MI = {mutual_information(dependent):.4f} bits")
     print(f"  Partial:       MI = {mutual_information(partial):.4f} bits")
 
+
+def bits_vs_nats_demo():
     print()
     print("=" * 60)
     print("BITS VS NATS")
     print("=" * 60)
 
     fair_coin = [0.5, 0.5]
-    print(f"  Fair coin entropy:")
+    print("  Fair coin entropy:")
     print(f"    In bits (log2): {entropy(fair_coin, base=2):.4f}")
     print(f"    In nats (ln):   {entropy(fair_coin, base=math.e):.4f}")
     print(f"    1 bit = {1 / math.log2(math.e):.4f} nats")
     print(f"    1 nat = {math.log2(math.e):.4f} bits")
 
+
+def perplexity_language_model_demo():
     print()
     print("=" * 60)
     print("PERPLEXITY IN LANGUAGE MODELS")
@@ -320,7 +338,9 @@ if __name__ == "__main__":
     vocab_size = 50
     sequence_length = 100
     true_tokens = [random.randint(0, vocab_size - 1) for _ in range(sequence_length)]
-    token_logits = [[random.gauss(0, 1) for _ in range(vocab_size)] for _ in range(sequence_length)]
+    token_logits = [
+        [random.gauss(0, 1) for _ in range(vocab_size)] for _ in range(sequence_length)
+    ]
 
     avg_ce = negative_log_likelihood(true_tokens, token_logits)
     ppl = perplexity(avg_ce)
@@ -330,8 +350,10 @@ if __name__ == "__main__":
     print(f"  Avg CE loss:       {avg_ce:.4f} nats")
     print(f"  Perplexity:        {ppl:.2f}")
     print(f"  Random baseline:   {vocab_size:.2f} (uniform over vocab)")
-    print(f"  The model is better than random if perplexity < vocab size.")
+    print("  The model is better than random if perplexity < vocab size.")
 
+
+def conditional_and_joint_entropy_demo():
     print()
     print("=" * 60)
     print("CONDITIONAL AND JOINT ENTROPY")
@@ -347,7 +369,9 @@ if __name__ == "__main__":
 
     hx_dep = entropy([sum(row) for row in joint_dep])
     print(f"    H(X):                     {hx_dep:.4f} bits")
-    print(f"    Verify: H(X,Y) = H(X) + H(Y|X) = {hx_dep:.4f} + {conditional_entropy(joint_dep):.4f} = {hx_dep + conditional_entropy(joint_dep):.4f}")
+    print(
+        f"    Verify: H(X,Y) = H(X) + H(Y|X) = {hx_dep:.4f} + {conditional_entropy(joint_dep):.4f} = {hx_dep + conditional_entropy(joint_dep):.4f}"
+    )
 
     print(f"\n  Independent joint distribution: {joint_indep}")
     print(f"    Joint entropy H(X,Y):     {joint_entropy(joint_indep):.4f} bits")
@@ -355,5 +379,16 @@ if __name__ == "__main__":
     print(f"    Mutual information I(X;Y):{mutual_information(joint_indep):.4f} bits")
     print("    When independent: H(Y|X) = H(Y) and I(X;Y) = 0")
 
+
+if __name__ == "__main__":
+    information_content_and_entropy_demo()
+    cross_entropy_and_kl_demo()
+    kl_divergence_asymmetry_demo()
+    cross_entropy_loss_classification_demo()
+    cross_entropy_as_negative_log_likelihood_demo()
+    mutual_information_joint_examples_demo()
+    bits_vs_nats_demo()
+    perplexity_language_model_demo()
+    conditional_and_joint_entropy_demo()
     label_smoothing_demo()
     feature_selection_mi_demo()
